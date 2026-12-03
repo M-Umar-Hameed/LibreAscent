@@ -66,6 +66,7 @@ class FreedomAccessibilityService : AccessibilityService() {
     // that was already in flight cannot dismiss it as "left reels".
     @Volatile private var nsfwOverlayPackage: String? = null
     private val handler = Handler(Looper.getMainLooper())
+    private var sysuiDialogUntil = 0L
 
     // Browser URL extraction, reels detection and the NSFW keyword scan all
     // make cross-process node lookups that each wait up to 5s; on the main
@@ -562,6 +563,29 @@ class FreedomAccessibilityService : AccessibilityService() {
                     settingsProtector.checkBrowserExtensionScreen(this, root)
                 } finally {
                     root.recycle()
+                }
+            }
+        }
+
+        if (packageName == "com.android.systemui" && settingsProtector.isHardcoreEnabled()) {
+            // A dialog's rows render after its window-state event, so keep checking briefly.
+            val now = android.os.SystemClock.uptimeMillis()
+            if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+                if (classNameStr.contains("createuser")) {
+                    performGlobalAction(GLOBAL_ACTION_HOME)
+                    return
+                }
+                if (classNameStr.contains("dialog") || classNameStr.contains("user")) sysuiDialogUntil = now + 2000
+            }
+            if (now < sysuiDialogUntil) {
+                val root = rootInActiveWindow
+                try {
+                    if (root != null && settingsProtector.checkUserSwitcher(this, root)) {
+                        sysuiDialogUntil = 0L
+                        return
+                    }
+                } finally {
+                    root?.recycle()
                 }
             }
         }

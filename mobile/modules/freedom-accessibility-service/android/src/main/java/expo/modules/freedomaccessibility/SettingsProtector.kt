@@ -93,6 +93,10 @@ class SettingsProtector {
                 t.contains("adding new users") || t == "allow user switch"
             }
 
+        // The user switcher dialog (quick settings, lock screen) offers Add user too.
+        internal fun hasAddUserOption(texts: List<String>): Boolean =
+            texts.any { it.trim().lowercase() in setOf("add user", "add user?") }
+
         internal fun isActivateButtonText(text: String): Boolean {
             val t = text.trim().lowercase()
             return t.startsWith("activate") && !t.contains("deactivate")
@@ -159,8 +163,8 @@ class SettingsProtector {
         }
 
         if (isUserSettingsScreen(className)) {
-            Log.w(TAG, "Protection: Multiple users screen. Navigating back.")
-            service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+            Log.w(TAG, "Protection: Multiple users screen. Going home.")
+            service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
             return true
         }
 
@@ -181,6 +185,13 @@ class SettingsProtector {
         }
 
         return false
+    }
+
+    fun checkUserSwitcher(service: AccessibilityService, rootNode: AccessibilityNodeInfo): Boolean {
+        if (!isHardcoreModeEnabled || !hasAddUserOption(collectAllText(rootNode))) return false
+        Log.w(TAG, "Protection: Add user in the user switcher. Going home.")
+        service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
+        return true
     }
 
     fun checkBrowserExtensionScreen(service: AccessibilityService, rootNode: AccessibilityNodeInfo?) {
@@ -212,8 +223,8 @@ class SettingsProtector {
         val allText = collectAllText(rootNode)
 
         if (isUsersPage(allText)) {
-            Log.w(TAG, "Protection: Users page. Navigating back.")
-            service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+            Log.w(TAG, "Protection: Users page. Going home.")
+            service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
             return
         }
 

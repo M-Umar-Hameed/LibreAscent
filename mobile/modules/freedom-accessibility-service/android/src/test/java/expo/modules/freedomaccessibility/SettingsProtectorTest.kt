@@ -41,6 +41,8 @@ class SettingsProtectorTest {
         assertTrue(SettingsProtector.isUsersPage(listOf("Share your phone by adding new users. Each user has a personal space", "Add user")))
         assertTrue(SettingsProtector.isUsersPage(listOf("Users", "Allow user switch", "Guest")))
         assertFalse(SettingsProtector.isUsersPage(listOf("Gestures", "Date & time", "Users", "Signed in as Umar Bin")))
+        assertTrue(SettingsProtector.hasAddUserOption(listOf("Select user", "Umar Bin", "Guest", "Add user", "Manage users")))
+        assertFalse(SettingsProtector.hasAddUserOption(listOf("Select user", "Umar Bin", "Guest", "Manage users")))
     }
 
     @Test

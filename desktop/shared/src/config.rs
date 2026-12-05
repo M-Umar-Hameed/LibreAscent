@@ -240,11 +240,16 @@ pub const DOH_BOOTSTRAP_HOSTS: [&str; 17] = [
     "use-application-dns.net",
 ];
 
+/// X's video CDN. X plays video inline with no reels URL, so refusing the host
+/// stops it in every browser, with or without the blocker extension.
+const VIDEO_HOSTS: [&str; 1] = ["video.twimg.com"];
+
 pub fn load_blocklist(config_path: &std::path::Path) -> crate::blocklist::DomainBlocklist {
     let config = load_or_create(config_path).unwrap_or_else(|_| default_config());
     let mut blocklist = crate::blocklist::DomainBlocklist::new(config.included_domains, config.excluded_domains);
     blocklist.extend_keywords(config.keywords);
     blocklist.extend_blocked(DOH_BOOTSTRAP_HOSTS.iter().map(|host| host.to_string()));
+    blocklist.extend_blocked(VIDEO_HOSTS.iter().map(|host| host.to_string()));
 
     let cached_path = config_path.parent().unwrap().join("blocklist.txt");
     if cached_path.exists() {
@@ -609,6 +614,18 @@ mod doh_bootstrap_tests {
         assert!(blocklist.is_blocked("mozilla.cloudflare-dns.com"));
         // An unrelated domain must still resolve.
         assert!(!blocklist.is_blocked("example.com"));
+    }
+
+    #[test]
+    fn x_video_host_is_blocked_but_x_itself_is_not() {
+        let dir = std::env::temp_dir().join(format!("libreascent-xvideo-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let blocklist = load_blocklist(&dir.join("config.json"));
+        let _ = std::fs::remove_dir_all(&dir);
+
+        assert!(blocklist.is_blocked("video.twimg.com"));
+        assert!(!blocklist.is_blocked("x.com"));
+        assert!(!blocklist.is_blocked("pbs.twimg.com"));
     }
 
     #[test]

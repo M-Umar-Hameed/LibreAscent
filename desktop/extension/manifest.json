@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "LibreAscent Blocker",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Blocks Reels, Shorts, NSFW posts and adult keywords while LibreAscent protection is on.",
   "browser_specific_settings": {
     "gecko": {

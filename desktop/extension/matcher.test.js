@@ -23,6 +23,8 @@ test("reels and shorts URLs are blocked", () => {
     "https://www.snapchat.com/discover/xyz",
     "https://snapchat.com/spotlight",
     "https://story.snapchat.com/p/abc",
+    "https://x.com/someuser/status/1234567890/video/1",
+    "https://twitter.com/someuser/status/1234567890/video/2",
   ]) assert.ok(isReelsUrl(url), url);
 });
 

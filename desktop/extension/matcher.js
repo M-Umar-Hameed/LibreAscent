@@ -4,6 +4,8 @@
     ["facebook.com", /^\/reels?(\/|$)/i],
     ["instagram.com", /^\/(?:[^/]+\/)?reels?(\/|$)/i],
     ["youtube.com", /^\/shorts(\/|$)/i],
+    ["x.com", /^\/[^/]+\/status\/\d+\/video\/\d+/i],
+    ["twitter.com", /^\/[^/]+\/status\/\d+\/video\/\d+/i],
     ["story.snapchat.com", /^\//],
     ["snapchat.com", /^\/(?:spotlight|discover)(\/|$)/i],
   ];

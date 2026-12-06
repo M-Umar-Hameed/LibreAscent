@@ -189,3 +189,10 @@ dependencies {
         implementation jscFlavor
     }
 }
+
+tasks.register("checkNoExplicitAllowlist", Exec) {
+    workingDir file(projectRoot)
+    commandLine "node", "scripts/check-no-explicit-allowlist.js"
+}
+
+preBuild.dependsOn(checkNoExplicitAllowlist)

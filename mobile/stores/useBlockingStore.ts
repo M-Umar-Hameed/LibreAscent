@@ -101,6 +101,7 @@ const CLAUDE_ALLOW_KEY = "allow-claude-2026-11-01a";
 const PROXY_KEYWORD_KEY = "drop-proxy-keyword-2026-11-01a";
 const TANGO_BLOCK_KEY = "block-tango-2026-11-02a";
 const MANGADASS_ALLOW_KEY = "allow-mangadass-2026-11-13a";
+const MANGA18FX_BLOCK_KEY = "block-explicit-2026-12-07b";
 
 export const DEFAULT_SOURCES: BlocklistSource[] = [
   {
@@ -541,6 +542,21 @@ export const useBlockingStore = create<BlockingState>()(
               ),
             });
             void AsyncStorage.setItem(MANGADASS_ALLOW_KEY, "1");
+          });
+
+          void AsyncStorage.getItem(MANGA18FX_BLOCK_KEY).then((done) => {
+            if (done) return;
+            const current = useBlockingStore.getState();
+            const reblocked = ["manga18fx.com", "nhentai.net"];
+            current.importSettings({
+              excludedUrls: current.excludedUrls.filter(
+                (u) => !reblocked.includes(u.url),
+              ),
+              includedUrls: current.includedUrls
+                .filter((u) => !reblocked.includes(u.url))
+                .concat(reblocked.map((url) => ({ url, enabled: true }))),
+            });
+            void AsyncStorage.setItem(MANGA18FX_BLOCK_KEY, "1");
           });
 
           // Migrate old string[] URLs to BlockedUrl[] objects

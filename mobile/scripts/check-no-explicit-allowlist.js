@@ -15,7 +15,6 @@ const APPROVED_EXTENSION_DOMAINS = new Set([
   "mangaread.org",
   "mangakatana.com",
   "mgeko.cc",
-  "mangadass.com",
   "claude.ai",
   "claude.com",
   "anthropic.com",
@@ -37,7 +36,6 @@ const APPROVED_STORE_ALLOW_DOMAINS = new Set([
   "claude.ai",
   "claude.com",
   "anthropic.com",
-  "mangadass.com",
 ]);
 
 function isExplicitDomain(domain) {

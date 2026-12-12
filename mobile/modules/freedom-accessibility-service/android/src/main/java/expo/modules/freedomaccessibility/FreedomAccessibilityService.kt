@@ -144,6 +144,7 @@ class FreedomAccessibilityService : AccessibilityService() {
                 AccessibilityServiceInfo.FLAG_INCLUDE_NOT_IMPORTANT_VIEWS or
                 AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
         private const val NOTIFICATION_TIMEOUT_MS = 100L
+        private val USER_SWITCH_KEYS = listOf("user_switcher_enabled", "add_users_when_locked")
         private const val ADMIN_DISABLED_ACTION = "expo.modules.freedomdeviceadmin.ADMIN_DISABLED"
         private const val ADMIN_RECEIVER_CLASS = "expo.modules.freedomdeviceadmin.FreedomDeviceAdminReceiver"
         private const val ADMIN_REACTIVATE_WINDOW_MS = 20_000L
@@ -325,6 +326,10 @@ class FreedomAccessibilityService : AccessibilityService() {
         val appPkg = prefs.getString("app_package", packageName) ?: packageName
         settingsProtector.updateConfig(hardcoreEnabled, appPkg)
         Log.i(TAG, "SettingsProtector initialized: hardcore=$hardcoreEnabled, pkg=$appPkg")
+        USER_SWITCH_KEYS.forEach {
+            contentResolver.registerContentObserver(android.provider.Settings.Global.getUriFor(it), false, userSwitchObserver)
+        }
+        enforceUserSwitchOff()
 
         // Start in the idle scope; deep inspection is turned on only while a
         // monitored app is foreground.
@@ -466,13 +471,16 @@ class FreedomAccessibilityService : AccessibilityService() {
         return needsDeepInspection(pkg)
     }
 
+    // Event throttling delays the Users page check; Settings runs unthrottled.
+    private var fastSettingsEvents = false
+
     private fun applyServiceScope(deep: Boolean, force: Boolean = false) {
         if (!force && deep == deepInspectionEnabled) return
         if (deep && !deepInspectionEnabled) scopeUpgradedThisEvent = true
         val info = serviceInfo ?: AccessibilityServiceInfo()
         info.eventTypes = if (deep) DEEP_EVENT_TYPES else IDLE_EVENT_TYPES
         info.feedbackType = AccessibilityServiceInfo.FEEDBACK_GENERIC
-        info.notificationTimeout = NOTIFICATION_TIMEOUT_MS
+        info.notificationTimeout = if (fastSettingsEvents) 0L else NOTIFICATION_TIMEOUT_MS
         info.flags = if (deep) DEEP_FLAGS else IDLE_FLAGS
         serviceInfo = info
         deepInspectionEnabled = deep
@@ -599,6 +607,13 @@ class FreedomAccessibilityService : AccessibilityService() {
             // made while its own app is already foreground takes effect on the next
             // window-state change; push an update from the module if that ever matters.
             updateEventScope(isDetachedWebview || needsDeepInspection(packageName))
+            if (!TransientWindows.isTransient(packageName, imePackages)) {
+                val fast = settingsProtector.isHardcoreEnabled() && isSettingsPackage(packageName)
+                if (fast != fastSettingsEvents) {
+                    fastSettingsEvents = fast
+                    applyServiceScope(deepInspectionEnabled, force = true)
+                }
+            }
             if (packageName != foregroundAppPackage &&
                 !TransientWindows.isTransient(packageName, imePackages)) {
                 foregroundAppPackage = packageName
@@ -1785,6 +1800,26 @@ class FreedomAccessibilityService : AccessibilityService() {
     private fun staysUntilUnpinned(surveillanceType: String): Boolean =
         surveillanceType != "timer" && surveillanceType != "click" && isScreenPinned()
 
+    private val userSwitchObserver = object : android.database.ContentObserver(handler) {
+        override fun onChange(selfChange: Boolean) = enforceUserSwitchOff()
+    }
+
+    // The Users page can be reached for a moment through gesture Recents, so its
+    // switches are held off here instead of relying on the page block alone.
+    private fun enforceUserSwitchOff() {
+        if (!settingsProtector.isHardcoreEnabled()) return
+        for (key in USER_SWITCH_KEYS) {
+            try {
+                if (android.provider.Settings.Global.getInt(contentResolver, key, 0) != 0) {
+                    android.provider.Settings.Global.putInt(contentResolver, key, 0)
+                    Log.w(TAG, "Protection: $key turned back off")
+                }
+            } catch (e: SecurityException) {
+                Log.w(TAG, "Cannot reset $key: ${e.message}")
+            }
+        }
+    }
+
     private fun hideInstantOverlay() {
         handler.post {
             // Drop this overlay's queued auto-dismiss. Left pending, it would
@@ -1858,6 +1893,7 @@ class FreedomAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         isRunning = false
+        contentResolver.unregisterContentObserver(userSwitchObserver)
         hideInstantOverlay()
         handler.removeCallbacksAndMessages(null)
         scanHandler.removeCallbacksAndMessages(null)

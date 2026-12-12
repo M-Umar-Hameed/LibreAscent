@@ -81,6 +81,8 @@ class SettingsProtector {
             "settings", "manageapp", "applications", "com.google.android.settings"
         )
 
+        private const val HOME_DEBOUNCE_MS = 120L
+
         // System > Multiple users: another profile is a way around the blocks.
         internal fun isUserSettingsScreen(className: String): Boolean =
             className.lowercase().contains("usersettingsactivity")
@@ -164,7 +166,7 @@ class SettingsProtector {
 
         if (isUserSettingsScreen(className)) {
             Log.w(TAG, "Protection: Multiple users screen. Going home.")
-            service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
+            goHome(service)
             return true
         }
 
@@ -187,10 +189,21 @@ class SettingsProtector {
         return false
     }
 
+    private var lastHomeAt = 0L
+
+    private fun goHome(service: AccessibilityService) {
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - lastHomeAt < HOME_DEBOUNCE_MS) return
+        lastHomeAt = now
+        // Home alone leaves the page on top of the Settings task, where Recents brings it back live.
+        service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+        service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
+    }
+
     fun checkUserSwitcher(service: AccessibilityService, rootNode: AccessibilityNodeInfo): Boolean {
         if (!isHardcoreModeEnabled || !hasAddUserOption(collectAllText(rootNode))) return false
         Log.w(TAG, "Protection: Add user in the user switcher. Going home.")
-        service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
+        goHome(service)
         return true
     }
 
@@ -224,7 +237,7 @@ class SettingsProtector {
 
         if (isUsersPage(allText)) {
             Log.w(TAG, "Protection: Users page. Going home.")
-            service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
+            goHome(service)
             return
         }
 
